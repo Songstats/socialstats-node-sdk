@@ -93,8 +93,8 @@ export class SocialstatsHTTPClient {
       throw new Error("apiKey is required");
     }
 
-    if (maxRetries < 0) {
-      throw new Error("maxRetries must be >= 0");
+    if (!Number.isSafeInteger(maxRetries) || maxRetries < 0) {
+      throw new RangeError("maxRetries must be a nonnegative safe integer");
     }
 
     this.baseUrl = baseUrl.replace(/\/$/, "");
