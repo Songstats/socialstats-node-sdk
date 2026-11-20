@@ -145,9 +145,12 @@ export class SocialstatsHTTPClient {
 
         if (RETRYABLE_STATUS_CODES.has(response.status) && attempt < retries) {
           retryDelayMs = retryDelay(response, attempt);
-        }
-        if (retryDelayMs !== null) {
-          await response.body?.cancel();
+          if (retryDelayMs === null) {
+            // A server-requested wait above the retry budget still surfaces as an API error.
+            payload = await parseResponse(response).catch(() => null);
+          } else {
+            await response.body?.cancel().catch(() => {});
+          }
         } else {
           payload = await parseResponse(response);
         }
