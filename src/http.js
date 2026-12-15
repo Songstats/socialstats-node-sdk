@@ -2,10 +2,25 @@ import { SocialstatsAPIError, SocialstatsTransportError } from "./errors.js";
 
 const DEFAULT_BASE_URL = "https://api.socialstats.com";
 const DEFAULT_TIMEOUT_MS = 30_000;
+const MAX_RETRY_AFTER_MS = 30_000;
 const RETRYABLE_STATUS_CODES = new Set([429, 500, 502, 503, 504]);
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function retryDelay(response, attempt) {
+  const backoff = 200 * 2 ** attempt;
+  const retryAfter = response.headers.get("retry-after")?.trim();
+  if (!retryAfter) return backoff;
+
+  const delay = /^\d+$/.test(retryAfter)
+    ? Number(retryAfter) * 1_000
+    : Date.parse(retryAfter) - Date.now();
+  if (Number.isNaN(delay)) return backoff;
+  if (delay > MAX_RETRY_AFTER_MS) return null;
+
+  return Math.max(delay, backoff);
 }
 
 function normalizeValue(value) {
@@ -72,14 +87,14 @@ export class SocialstatsHTTPClient {
     timeoutMs = DEFAULT_TIMEOUT_MS,
     maxRetries = 2,
     fetchImpl,
-    userAgent = "socialstats-node-sdk/0.2.0",
+    userAgent = "socialstats-node-sdk/0.3.0",
   } = {}) {
     if (!apiKey) {
       throw new Error("apiKey is required");
     }
 
-    if (maxRetries < 0) {
-      throw new Error("maxRetries must be >= 0");
+    if (!Number.isSafeInteger(maxRetries) || maxRetries < 0) {
+      throw new RangeError("maxRetries must be a nonnegative safe integer");
     }
 
     this.baseUrl = baseUrl.replace(/\/$/, "");
@@ -104,6 +119,7 @@ export class SocialstatsHTTPClient {
       let response;
       let payload;
       let transportFailed = false;
+      let retryDelayMs = null;
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), this.timeoutMs);
 
@@ -128,7 +144,13 @@ export class SocialstatsHTTPClient {
         });
 
         if (RETRYABLE_STATUS_CODES.has(response.status) && attempt < retries) {
-          await response.body?.cancel();
+          retryDelayMs = retryDelay(response, attempt);
+          if (retryDelayMs === null) {
+            // A server-requested wait above the retry budget still surfaces as an API error.
+            payload = await parseResponse(response).catch(() => null);
+          } else {
+            await response.body?.cancel().catch(() => {});
+          }
         } else {
           payload = await parseResponse(response);
         }
@@ -148,8 +170,8 @@ export class SocialstatsHTTPClient {
         throw new SocialstatsTransportError(String(lastError?.message || lastError), lastError);
       }
 
-      if (RETRYABLE_STATUS_CODES.has(response.status) && attempt < retries) {
-        await sleep(200 * 2 ** attempt);
+      if (retryDelayMs !== null) {
+        await sleep(retryDelayMs);
         continue;
       }
 

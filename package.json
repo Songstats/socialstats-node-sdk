@@ -1,11 +1,14 @@
 {
   "name": "socialstats-node-sdk",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Node.js SDK for the Socialstats Enterprise API",
   "type": "module",
   "main": "./src/index.js",
   "exports": {
-    ".": "./src/index.js"
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    }
   },
   "engines": {
     "node": ">=18"
@@ -20,5 +23,6 @@
     "enterprise",
     "node"
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "types": "./src/index.d.ts"
 }

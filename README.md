@@ -37,6 +37,10 @@ without a package upgrade.
 
 ---
 
+## TypeScript
+
+Types are included. Import the client as usual. For example, `client.creators.stats({ socialstats_creator_id: "..." })` returns a `Promise<CreatorStatsResponse>`. TypeScript checks required identifiers before you run the request.
+
 ## Installation
 
 Install with your package manager of choice:
@@ -149,6 +153,6 @@ MIT
 
 ## Request retries
 
-`maxRetries` applies only to GET and HEAD requests. Write requests are attempted once
+`maxRetries` accepts a nonnegative safe integer. It applies only to GET and HEAD requests. Write requests are attempted once
 because a transport failure or server error can occur after a write has already
 succeeded. Check the resulting state before retrying a write.

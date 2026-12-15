@@ -2,7 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
-## Unreleased
+## [0.3.0] - 2026-12-15
+
+### Added
+
+- Bundled TypeScript declarations for clients, errors, request parameters and responses. Identifier-based calls require at least one supported ID.
+
+### Changed
+
+- Validate retry counts and honor Retry-After on retryable responses.
 
 ### Fixed
 
